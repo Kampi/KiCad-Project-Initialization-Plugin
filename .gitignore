@@ -1,0 +1,3 @@
+# Python cache files, created when KiCad loads the plugin
+__pycache__/
+*.py[cod]
