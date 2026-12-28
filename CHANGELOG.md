@@ -2,6 +2,14 @@
 
 ## [Unreleased]
 
+**Added:**
+
+- Selection of the content of the project website (hardware and software documentation) for new projects
+
+**Changed:**
+
+- Update the project template
+
 ## [2.0.0] - 2026-10-07
 
 **Added:**

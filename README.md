@@ -61,6 +61,7 @@ The project type decides which parts of the template end up in the new project. 
   - GitHub Workflows and agent skills
   - KiBot configuration
   - AsciiDoc documentation scaffolding in `firmware/docs/`
+  - Project website for GitHub Pages with the hardware and the software documentation (`docs/pages.json`)
 
 ### 2. Update Existing Project
 
@@ -144,8 +145,9 @@ The template is a Git submodule. Clone the plugin with `git clone --recurse-subm
    - **Company** (optional)
    - **Revision** (default: 1.0.0)
    - **PCB Template** * - Select manufacturer/thickness/layers (project types with hardware only)
+   - **Project Website** - Content of the website on GitHub Pages: hardware documentation (project types with hardware only) and software documentation. Without a selection the project gets no website
    - **License** - Select project license (MIT, Apache 2.0, GPL 3.0, etc. or None)
-   - **Description** (optional)
+   - **Description** (optional) - Also shown on the start page of the website
 5. Click **Create Project**
 6. The complete project will be created. A project with hardware can be opened in KiCad from `<project>/<board name in lowercase>/<BoardName>.kicad_pro`
 
@@ -193,7 +195,7 @@ kicad_project_init_plugin/
 
 The plugin is thus completely portable - no separate template setup required!
 
-The plugin needs the template project 2.0.0 or later with the firmware profiles in `firmware/` and the workflows named `hw-*`, `fw-*`, `docs-*` and `common-*`.
+The plugin needs the template project 2.0.0 or later with the firmware profiles in `firmware/` and the workflows named `hw-*`, `fw-*`, `docs-*` and `common-*`. The project website needs a template with `scripts/python/build-pages.py`, the option is ignored with an older template.
 
 ## Requirements
 

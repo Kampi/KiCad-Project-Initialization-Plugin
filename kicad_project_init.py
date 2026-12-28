@@ -221,6 +221,18 @@ class NewProjectDialog(wx.Dialog):
             self.pcb_template.SetSelection(0)
         grid_sizer.Add(self.pcb_template, 1, wx.EXPAND)
 
+        # Content of the project website (hardware only for project types with hardware)
+        grid_sizer.Add(wx.StaticText(self, label="Project Website:"),
+                      0, wx.ALIGN_CENTER_VERTICAL)
+        website_sizer = wx.BoxSizer(wx.HORIZONTAL)
+        self.website_hardware = wx.CheckBox(self, label="Hardware documentation")
+        self.website_hardware.SetValue(True)
+        website_sizer.Add(self.website_hardware, 0, wx.RIGHT, 15)
+        self.website_software = wx.CheckBox(self, label="Software documentation")
+        self.website_software.SetValue(True)
+        website_sizer.Add(self.website_software, 0)
+        grid_sizer.Add(website_sizer, 1, wx.EXPAND)
+
         # License
         grid_sizer.Add(wx.StaticText(self, label="License:"), 
                       0, wx.ALIGN_CENTER_VERTICAL)
@@ -278,9 +290,11 @@ class NewProjectDialog(wx.Dialog):
         return PROJECT_TYPES[selection]
 
     def on_project_type(self, event):
-        """The PCB template and the board name are only needed for project types with hardware"""
+        """The PCB template, the board name and the hardware documentation on the website
+        are only needed for project types with hardware"""
         has_hardware = self.get_project_type()["has_hardware"]
         self.pcb_template.Enable(has_hardware)
+        self.website_hardware.Enable(has_hardware)
         self.board_name_label.SetLabel("Board Name:*" if has_hardware else "Board Name:")
 
     def on_browse(self, event):
@@ -346,6 +360,8 @@ class NewProjectDialog(wx.Dialog):
             'git_repo': git_repo,
             'master_branch': self.master_branch.GetValue().strip() or "main",
             'pcb_template': selected_template,
+            'website_hardware': project_type["has_hardware"] and self.website_hardware.GetValue(),
+            'website_software': self.website_software.GetValue(),
             'license': license_info
         }
 
@@ -857,6 +873,9 @@ class KiCadProjectInit(pcbnew.ActionPlugin):
             # Keep the firmware profile, the directories and the workflows of the project type
             self.apply_project_type(project_path, project_type, values.get('git_repo', ''))
 
+            # Configure the project website
+            self.configure_website(project_path, project_type, values)
+
             # The hardware directory is named after the board in lowercase,
             # like kibot_input_dir in the workflows (${BOARD_NAME_LOWER})
             board_dir = project_path / board_name.lower()
@@ -977,7 +996,6 @@ class KiCadProjectInit(pcbnew.ActionPlugin):
         if profile == COMPONENT_PROFILE:
             # The component is the repository root, the profile brings its own
             # README.md, CHANGELOG.md and .gitignore
-            remove_workflows("docs-*.yaml")
             remove(project_path / "README.md")
             remove(project_path / ".gitignore")
             shutil.copytree(profile_path, project_path, dirs_exist_ok=True)
@@ -1016,6 +1034,50 @@ class KiCadProjectInit(pcbnew.ActionPlugin):
                 pattern = re.compile(r'^- \*\*`(3d-print|cad|\$\{BOARD_NAME_LOWER\})`\*\*')
                 lines = [line for line in lines if not pattern.match(line)]
             readme.write_text(''.join(lines), encoding='utf-8')
+
+    def configure_website(self, project_path, project_type, values):
+        """Configure the website of the project (configure_website in init-project.sh). The content is
+        defined in docs/pages.json, without a website its files are removed"""
+        script = project_path / "scripts" / "python" / "build-pages.py"
+        # Older versions of the template have no website
+        if not script.exists():
+            return
+
+        hardware = values.get('website_hardware', project_type['has_hardware'])
+        software = values.get('website_software', True)
+        docs_dir = project_path / "docs"
+
+        if not hardware and not software:
+            if docs_dir.is_dir():
+                shutil.rmtree(docs_dir)
+            script.unlink()
+            for workflow in (project_path / ".github" / "workflows").glob("docs-*.yaml"):
+                workflow.unlink()
+            # README badge with the link to the website and entry of the directory
+            readme = project_path / "README.md"
+            if readme.exists():
+                lines = readme.read_text(encoding='utf-8').splitlines(keepends=True)
+                readme.write_text(''.join(line for line in lines if '.github.io/${GIT_REPO}/' not in line
+                                          and not line.startswith('- **`docs`**')), encoding='utf-8')
+            return
+
+        documents = []
+        if software:
+            # The ESP-IDF component documents itself in the README.md
+            if project_type['firmware_profile'] == COMPONENT_PROFILE:
+                documents = ["README.md"]
+            else:
+                documents = ["firmware/docs/index.adoc", "firmware/docs/*.adoc"]
+
+        config = {
+            "name": values['project_name'],
+            "description": " ".join(values.get('description', '').split()),
+            "hardware": hardware,
+            "documents": documents,
+        }
+        docs_dir.mkdir(exist_ok=True)
+        with open(docs_dir / "pages.json", 'w', encoding='utf-8', newline='\n') as f:
+            f.write(json.dumps(config, indent=4, ensure_ascii=False) + "\n")
 
     def apply_pcb_template(self, board_dir, template_info, board_name, project_name):
         """Apply selected PCB template"""
@@ -1144,6 +1206,21 @@ class KiCadProjectInit(pcbnew.ActionPlugin):
                 self.update_workflow_files(project_root, values)
                 self.update_commit_template(project_root, values)
 
+                # The copied workflows publish the project website
+                script_name = Path("scripts") / "python" / "build-pages.py"
+                script = project_root / script_name
+                if (template_path / script_name).exists() and not script.exists():
+                    script.parent.mkdir(parents=True, exist_ok=True)
+                    shutil.copy2(template_path / script_name, script)
+                    copied_items.append(script_name.as_posix())
+                if script.exists() and not (project_root / "docs" / "pages.json").exists():
+                    self.configure_website(project_root, PROJECT_TYPES[0], {
+                        **values,
+                        'website_hardware': True,
+                        'website_software': (project_root / "firmware" / "docs" / "index.adoc").exists(),
+                    })
+                    copied_items.append("docs/pages.json")
+
             # Update README.md if it doesn't exist
             readme_src = template_path / "README.md"
             readme_dst = project_root / "README.md"
@@ -1200,7 +1277,7 @@ class KiCadProjectInit(pcbnew.ActionPlugin):
                 license_file.write_text(license_text, encoding='utf-8')
 
                 # Create license in subdirectories
-                subdirs = [board_dir, project_root / 'firmware', 
+                subdirs = [project_root / 'docs', board_dir, project_root / 'firmware',
                           project_root / '3d-print', project_root / 'cad']
 
                 for subdir in subdirs:
