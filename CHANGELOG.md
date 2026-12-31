@@ -9,6 +9,7 @@
 **Changed:**
 
 - Update the project template
+- Sort the PCB templates by filename and set the board thickness of the selected template in the fabrication notes
 
 **Fixed:**
 

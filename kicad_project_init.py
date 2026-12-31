@@ -317,7 +317,7 @@ class NewProjectDialog(wx.Dialog):
         # Pattern: Template - manufacturer_thickness_x-layer.kicad_pcb
         pattern = re.compile(r'^Template - ([^_]+)_([^_]+)_(\d+)-layer\.kicad_pcb$')
 
-        for file in hardware_path.glob("Template - *.kicad_pcb"):
+        for file in sorted(hardware_path.glob("Template - *.kicad_pcb"), key=lambda f: f.name):
             match = pattern.match(file.name)
             if match:
                 templates.append({
@@ -1099,6 +1099,15 @@ class KiCadProjectInit(pcbnew.ActionPlugin):
                 for pattern in ("Template - *.kicad_pcb", "Template - *.kicad_pro"):
                     for template_file in board_dir.glob(pattern):
                         template_file.unlink()
+
+                # Set the board thickness of the selected template in the fabrication notes
+                thickness = re.match(r'^(\d+(?:\.\d+)?)mm$', template_info['thickness'])
+                project_file = board_dir / "Template.kicad_pro"
+                if thickness and project_file.exists():
+                    content = project_file.read_text(encoding='utf-8')
+                    content = re.sub(r'(BOARD THICKNESS(?:\\t)+)[0-9.]+ mm',
+                                     rf'\g<1>{float(thickness.group(1)):.3f} mm', content)
+                    project_file.write_text(content, encoding='utf-8')
 
         except Exception as e:
             print(f"Error applying PCB template: {e}")
