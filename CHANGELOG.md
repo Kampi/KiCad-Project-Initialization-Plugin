@@ -10,6 +10,10 @@
 
 - Update the project template
 
+**Fixed:**
+
+- Download of the license texts. Only a placeholder was created for all licenses except MIT and Unlicense, and the year and the name were missing in the MIT license
+
 ## [2.0.0] - 2026-10-07
 
 **Added:**

@@ -1295,16 +1295,21 @@ class KiCadProjectInit(pcbnew.ActionPlugin):
     def download_license(self, license_key, year, copyright_holder):
         """Download license template from GitHub"""
         try:
-            url = f"https://raw.githubusercontent.com/licenses/license-templates/master/templates/{license_key}.txt"
+            # The key is the name of the license at opensource.org (gpl-3-0), the file is
+            # named after the SPDX identifier (gpl-3.0)
+            license_id = re.sub(r'-0$', '.0', license_key)
+            url = f"https://raw.githubusercontent.com/github/choosealicense.com/gh-pages/_licenses/{license_id}.txt"
 
             # Download license
             with urllib.request.urlopen(url, timeout=10) as response:
                 license_text = response.read().decode('utf-8')
 
+            # Remove the description of the license (YAML front matter) before the text
+            license_text = re.sub(r'\A---\r?\n.*?\n---\r?\n(?:[ \t]*\r?\n)*', '', license_text, flags=re.DOTALL)
+
             # Replace placeholders
             license_text = license_text.replace('[year]', str(year))
             license_text = license_text.replace('[fullname]', copyright_holder)
-            license_text = license_text.replace('[email]', '')
 
             return license_text
 
