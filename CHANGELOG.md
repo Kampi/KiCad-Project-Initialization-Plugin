@@ -9,6 +9,7 @@
 **Changed:**
 
 - Update the project template
+- Change the title of the generated software documentation to "Software documentation", so it matches the hardware entry of the website
 - Sort the PCB templates by filename and set the board thickness of the selected template in the fabrication notes
 
 **Fixed:**

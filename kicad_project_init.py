@@ -1507,7 +1507,7 @@ Please visit https://opensource.org/licenses/ for full license text.
             license_name = values.get('license', {}).get('name') or 'TBD'
             git_url = values.get('git_url', '').rstrip('/').removesuffix('.git')
 
-            content = f"""= {values['project_name']} Documentation
+            content = f"""= Software documentation
 {values['designer']} <{values.get('email', '')}>
 v1.0, {today}
 :toc: left
